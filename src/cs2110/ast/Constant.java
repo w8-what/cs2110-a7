@@ -5,11 +5,13 @@ package cs2110.ast;
  */
 public record Constant(int value) implements Expression {
 
+    /**
+     * This method creates a string representation of the Constant record.
+     * No preconditions, given the class is initialized properly, and has no side effects.
+     */
     @Override
     public String infixString() {
-        // TODO 2.3A: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return Integer.toString(value);
     }
 
     @Override

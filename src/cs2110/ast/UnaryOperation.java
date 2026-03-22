@@ -9,11 +9,13 @@ import java.util.function.Function;
 public record UnaryOperation(Expression arg, char symbol, Function<Integer, Integer> op)
         implements Expression {
 
+    /**
+     * This method creates a string representation of the UnaryOperation record.
+     * No preconditions, given the class is initialized properly, and has no side effects.
+     */
     @Override
     public String infixString() {
-        // TODO 2.3D: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return symbol + arg.infixString();
     }
 
     @Override

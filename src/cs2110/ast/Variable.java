@@ -14,11 +14,13 @@ public record Variable(char name) implements Expression {
     /* The above is special syntax that we use to insert defensive programming assertions into a
      * record class constructor. */
 
+    /**
+     * This method creates a string representation of the Variable record.
+     * No preconditions, given the class is initialized properly, and has no side effects.
+     */
     @Override
     public String infixString() {
-        // TODO 2.3B: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return String.valueOf(name);
     }
 
     @Override

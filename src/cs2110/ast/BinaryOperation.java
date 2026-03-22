@@ -9,11 +9,13 @@ import java.util.function.BiFunction;
 public record BinaryOperation(Expression left, Expression right, char symbol,
                               BiFunction<Integer, Integer, Integer> op) implements Expression {
 
+    /**
+     * This method creates a string representation of the BinaryOperation record.
+     * No preconditions, given the class is initialized properly, and has no side effects.
+     */
     @Override
     public String infixString() {
-        // TODO 2.3C: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return left.infixString() + " " + symbol + " " + right.infixString();
     }
 
     @Override
