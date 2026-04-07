@@ -10,40 +10,109 @@ public record BinaryOperation(Expression left, Expression right, char symbol,
                               BiFunction<Integer, Integer, Integer> op) implements Expression {
 
     /**
-     * This method creates a string representation of the BinaryOperation record.
-     * No preconditions, given the class is initialized properly, and has no side effects.
+     * Returns the fully parenthesized infix representation of this operation.
+     * The result consists of the left operand's infix form, one space, this operation's symbol,
+     * one space, and the right operand's infix form, all wrapped in parentheses.
+     * No preconditions beyond the record invariant and no side effects.
      */
     @Override
     public String infixString() {
-        return left.infixString() + " " + symbol + " " + right.infixString();
+        return "(" + left.infixString() + " " + symbol + " " + right.infixString() + ")";
     }
 
+    /**
+     * Evaluates this binary operation by evaluating its left and right operands, then applying
+     * this operation's `BiFunction` to those two values in order.
+     * Propagates `UnassignedVariable` from either recursive evaluation.
+     * Has no side effects.
+     */
     @Override
     public int evaluate() throws UnassignedVariable {
-        // TODO 4.1C: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return op.apply(left.evaluate(), right.evaluate());
     }
 
+    /**
+     * Returns a new binary operation with substitution applied recursively to both operands.
+     * Has no side effects.
+     */
     @Override
     public Expression substitute(char variable, Expression expr) {
-        // TODO 4.2C: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return new BinaryOperation(left.substitute(variable, expr),
+                right.substitute(variable, expr), symbol, op);
     }
 
+    /**
+     * Simplifies this operation by simplifying both operands first, then folding the whole node
+     * into a single `Constant` when both simplified operands can be evaluated exactly.
+     * Has no side effects.
+     */
     @Override
     public Expression simplify() {
-        // TODO 4.3C: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        Expression simplifiedLeft = left.simplify();
+        Expression simplifiedRight = right.simplify();
+
+        try {
+            // If both sides became constants, fold this entire subtree into one Constant.
+            return new Constant(op.apply(simplifiedLeft.evaluate(), simplifiedRight.evaluate()));
+        } catch (UnassignedVariable e) {
+            // Otherwise we keep the same operation shape around the simplified children.
+            return new BinaryOperation(simplifiedLeft, simplifiedRight, symbol, op);
+        }
     }
 
+    /**
+     * Expands this binary operation by recursively expanding its operands and then distributing
+     * multiplication over any addition or subtraction child expressions.
+     * When both operands could distribute, this method gives precedence to distributing the left
+     * child first, which matches the assignment's required subtree ordering.
+     * Requires that this expression contains no `UnaryOperation`s and uses only `+`, `-`, and `*`.
+     * Has no side effects.
+     */
     @Override
     public Expression expand() {
-        // TODO 4.4: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        Expression expandedLeft = left.expand();
+        Expression expandedRight = right.expand();
+
+        // Only multiplication can trigger distributivity.
+        if (symbol != '*') {
+            return new BinaryOperation(expandedLeft, expandedRight, symbol, op);
+        }
+
+        return expandedLeft.expandMultiply(expandedRight);
+    }
+
+    /**
+     * Returns the expanded form of the product `this * right`.
+     * If this node is an addition or subtraction, multiplication is distributed over its children
+     * before considering distribution by the right operand.
+     * Requires that both expressions already satisfy `expand()`'s preconditions.
+     * Has no side effects.
+     */
+    @Override
+    public Expression expandMultiply(Expression right) {
+        if (symbol == '+' || symbol == '-') {
+            // Give the left operand the first chance to distribute, per the assignment spec.
+            return new BinaryOperation(left.expandMultiply(right),
+                    this.right.expandMultiply(right), symbol, op);
+        }
+        return Expression.super.expandMultiply(right);
+    }
+
+    /**
+     * Returns the expanded form of the product `left * this` after `left` has already declined
+     * to distribute first.
+     * If this node is an addition or subtraction, multiplication is distributed over its children.
+     * Requires that both expressions already satisfy `expand()`'s preconditions.
+     * Has no side effects.
+     */
+    @Override
+    public Expression expandMultiplyFromLeft(Expression left) {
+        if (symbol == '+' || symbol == '-') {
+            // If the left side did not distribute, distribute across this side instead.
+            return new BinaryOperation(left.expandMultiply(this.left),
+                    left.expandMultiply(right), symbol, op);
+        }
+        return Expression.super.expandMultiplyFromLeft(left);
     }
 
     @Override

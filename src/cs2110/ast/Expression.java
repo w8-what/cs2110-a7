@@ -1,5 +1,7 @@
 package cs2110.ast;
 
+import static cs2110.ExpressionParser.MULTIPLICATION;
+
 /**
  * Models an expression that is statically typed to an `int`.
  */
@@ -38,6 +40,27 @@ public interface Expression {
     Expression expand();
 
     /**
+     * Helper for `expand()` that returns the expanded form of the product `this * right`.
+     * Requires that both expressions already satisfy `expand()`'s preconditions and have already
+     * had `expand()` recursively applied to their subtrees.
+     * Has no side effects.
+     */
+    default Expression expandMultiply(Expression right) {
+        return right.expandMultiplyFromLeft(this);
+    }
+
+    /**
+     * Helper for `expandMultiply()` that returns the expanded form of the product `left * this`
+     * after `left` has already had the first chance to distribute.
+     * Requires that both expressions already satisfy `expand()`'s preconditions and have already
+     * had `expand()` recursively applied to their subtrees.
+     * Has no side effects.
+     */
+    default Expression expandMultiplyFromLeft(Expression left) {
+        return new BinaryOperation(left, this, '*', MULTIPLICATION);
+    }
+
+    /**
      * Returns a String representation of the tree structure of this expression.
      */
     default String treeString() {
@@ -57,4 +80,3 @@ public interface Expression {
      */
     String[] treeStringLinesRecursive();
 }
-

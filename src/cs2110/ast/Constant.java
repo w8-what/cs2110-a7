@@ -6,33 +6,39 @@ package cs2110.ast;
 public record Constant(int value) implements Expression {
 
     /**
+     * Returns this constant's stored value.
+     * No additional preconditions and no side effects.
+     */
+    @Override
+    public int evaluate() {
+        return value;
+    }
+
+    /**
+     * Returns this constant unchanged, since constants do not contain variables to replace.
+     * No additional preconditions and no side effects.
+     */
+    @Override
+    public Expression substitute(char variable, Expression expr) {
+        return this;
+    }
+
+    /**
+     * Returns this constant unchanged, since it is already fully simplified.
+     * No additional preconditions and no side effects.
+     */
+    @Override
+    public Expression simplify() {
+        return this;
+    }
+
+    /**
      * This method creates a string representation of the Constant record.
      * No preconditions, given the class is initialized properly, and has no side effects.
      */
     @Override
     public String infixString() {
         return Integer.toString(value);
-    }
-
-    @Override
-    public int evaluate() {
-        // TODO 4.1A: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Expression substitute(char variable, Expression expr) {
-        // TODO 4.2A: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Expression simplify() {
-        // TODO 4.3A: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
     }
 
     /**
@@ -48,5 +54,4 @@ public record Constant(int value) implements Expression {
         return new String[]{Integer.toString(value)};
     }
 }
-
 

@@ -18,36 +18,53 @@ public record UnaryOperation(Expression arg, char symbol, Function<Integer, Inte
         return symbol + arg.infixString();
     }
 
+    /**
+     * Evaluates this unary operation by first evaluating its argument, then applying this
+     * operation's function to that result.
+     * Propagates `UnassignedVariable` from the recursive argument evaluation.
+     * Has no side effects.
+     */
     @Override
     public int evaluate() throws UnassignedVariable {
-        // TODO 4.1D: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Expression substitute(char variable, Expression expr) {
-        // TODO 4.2D: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
-    }
-
-    @Override
-    public Expression simplify() {
-        // TODO 4.3D: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return op.apply(arg.evaluate());
     }
 
     /**
-     * To limit the scope of the assignment, we do not support expansion over expressions involving
-     * UnaryNegation. This presents its own set of challenges. You're welcome to implement this if
-     * you'd like (under your own chosen refinement of the specs), but make sure that it doesn't
-     * break any other functionality. The autograder won't ever call this method.
+     * Returns a new unary operation with substitution applied recursively to its argument.
+     * Has no side effects.
+     */
+    @Override
+    public Expression substitute(char variable, Expression expr) {
+        return new UnaryOperation(arg.substitute(variable, expr), symbol, op);
+    }
+
+    /**
+     * Simplifies this unary operation by simplifying its argument first, then folding to a single
+     * `Constant` if the simplified argument can be evaluated exactly.
+     * Has no side effects.
+     */
+    @Override
+    public Expression simplify() {
+        Expression simplifiedArg = arg.simplify();
+
+        try {
+            // A unary operation on a constant can also be folded to one Constant.
+            return new Constant(op.apply(simplifiedArg.evaluate()));
+        } catch (UnassignedVariable e) {
+            // If a variable remains, keep the unary node around the simplified argument.
+            return new UnaryOperation(simplifiedArg, symbol, op);
+        }
+    }
+
+    /**
+     * Returns a unary operation whose argument has been recursively expanded.
+     * This is a conservative extension beyond the assignment's required preconditions: it leaves
+     * the unary node in place and only delegates distribution work to the argument subtree.
+     * Has no side effects.
      */
     @Override
     public Expression expand() {
-        throw new UnsupportedOperationException();
+        return new UnaryOperation(arg.expand(), symbol, op);
     }
 
     @Override

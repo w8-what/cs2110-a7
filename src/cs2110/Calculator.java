@@ -73,7 +73,7 @@ public class Calculator {
                     }
                     try {
                         Expression expr = ExpressionParser.parse(line.substring(13));
-                        current = current.substitute(name, expr);
+                        current = current.substitute(name, expr).simplify();
                         System.out.println(current.infixString());
                     } catch (MalformedExpression e) {
                         System.out.println("Malformed Expression: " + e.getMessage());

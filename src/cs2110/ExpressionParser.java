@@ -3,6 +3,8 @@ package cs2110;
 import cs2110.ast.Constant;
 import cs2110.ast.Expression;
 import cs2110.ast.BinaryOperation;
+import cs2110.ast.UnaryOperation;
+import cs2110.ast.Variable;
 import cs2110.lib.LinkedStack;
 import cs2110.lib.Stack;
 import java.util.Scanner;
@@ -34,88 +36,217 @@ public class ExpressionParser {
      * a valid mathematical expression.
      */
     public static Expression parse(String expr) throws MalformedExpression {
-        // TODO 3.2A-3.7A: Update the definition of this method to support all the required
-        //  features. After this, the method should conform to its specifications.
+        validateExpression(expr);
 
         Stack<Expression> operands = new LinkedStack<>();
-        Stack<Character> operators = new LinkedStack<>(); // invariant: contains only '(', '+', and '*'
-        boolean expectingOperator = false; // in infix notation, the first operand comes before an operator
+        Stack<Character> operators = new LinkedStack<>();
+        boolean expectingOperand = true;
 
-        for (char c : expr.toCharArray()) {
-            if (c == '(') { // when we see '(', we simply push onto operators stack
-                assert !expectingOperator;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+
+            if (Character.isWhitespace(c)) {
+                // Most whitespace is ignored by the parser.
+                continue;
+            }
+
+            if (c == '(') {
+                // Parentheses defer simplification until the matching ')' is encountered.
                 operators.push('(');
+                expectingOperand = true;
             } else if (c == '*') {
-                assert expectingOperator;
-                // process earlier multiplications because of left associativity
-                while (!operators.isEmpty() && operators.peek() == '*') {
+                while (!operators.isEmpty() && operators.peek() != '('
+                        && precedence(operators.peek()) >= precedence(c)) {
                     oneStepSimplify(operands, operators);
                 }
                 operators.push('*');
-                expectingOperator = false;
-            } else if (c == '+') {
-                assert expectingOperator;
-                // process earlier multiplications because of higher precedence and
-                // earlier additions because of left associativity
-                while (!operators.isEmpty() && (operators.peek() == '*'
-                        || operators.peek() == '+')) {
-                    oneStepSimplify(operands, operators);
+                expectingOperand = true;
+            } else if (c == '+' || c == '-') {
+                if (c == '-' && expectingOperand) {
+                    // Internally, '~' marks unary negation so it can share the operators stack.
+                    operators.push('~');
+                } else {
+                    while (!operators.isEmpty() && operators.peek() != '('
+                            && precedence(operators.peek()) >= precedence(c)) {
+                        oneStepSimplify(operands, operators);
+                    }
+                    operators.push(c);
+                    expectingOperand = true;
                 }
-                operators.push('+');
-                expectingOperator = false;
             } else if (c == ')') {
-                assert expectingOperator;
-                assert !operators.isEmpty();
-                // process operators until we find the matching '(' on the operators stack
+                // Reduce everything inside the matching pair of parentheses first.
                 while (operators.peek() != '(') {
                     oneStepSimplify(operands, operators);
-                    assert !operators.isEmpty();
                 }
-                operators.pop(); // remove '('
-            } else { // c is a digit
-                assert c >= '0' && c <= '9';
-                assert !expectingOperator;
-                operands.push(new Constant(c - '0'));
-                expectingOperator = true;
+                operators.pop();
+                expectingOperand = false;
+            } else if (Character.isDigit(c)) {
+                int value = 0;
+                // Read the full run of digits so multi-digit constants become one node.
+                while (i < expr.length() && Character.isDigit(expr.charAt(i))) {
+                    value = value * 10 + (expr.charAt(i) - '0');
+                    i++;
+                }
+                i--;
+                operands.push(new Constant(value));
+                expectingOperand = false;
+            } else {
+                // Any remaining valid non-whitespace character must be a variable name.
+                operands.push(new Variable(c));
+                expectingOperand = false;
             }
         }
 
-        assert expectingOperator; // infix expressions end with an operand
-        // finish simplifying until we have a single operand and no operators
         while (!operators.isEmpty()) {
-            assert operators.peek() != '(';
             oneStepSimplify(operands, operators);
         }
 
-        // If the above assertions pass, the operands stack should include exactly one value,
-        // the return value. We'll include two assertions to verify this as a sanity check.
-        assert !operands.isEmpty();
-        Expression result = operands.pop();
-        assert operands.isEmpty();
-        return result;
+        return operands.pop();
+    }
+
+    /**
+     * Throws `MalformedExpression` if `expr` violates any of the assignment's syntax rules.
+     * Performs four checks:
+     * `1)` empty or essentially empty expressions, `2)` invalid characters,
+     * `3)` mismatched parentheses, and `4)` malformed operator/operand ordering.
+     * No side effects.
+     */
+    private static void validateExpression(String expr) throws MalformedExpression {
+        // Check 1: expressions must contain at least one constant literal or variable.
+        boolean hasOperand = false;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (Character.isDigit(c) || isLowercaseLetter(c)) {
+                hasOperand = true;
+            }
+        }
+        if (!hasOperand) {
+            throw new MalformedExpression("expression is empty or contains no operands");
+        }
+
+        // Check 2: reject any character outside the allowed expression alphabet.
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (!Character.isWhitespace(c) && !Character.isDigit(c) && !isLowercaseLetter(c)
+                    && c != '+' && c != '-' && c != '*' && c != '(' && c != ')') {
+                throw new MalformedExpression("invalid character: '" + c + "'");
+            }
+        }
+
+        // Check 3: verify that parentheses are balanced and properly ordered.
+        int balance = 0;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (c == '(') {
+                balance++;
+            } else if (c == ')') {
+                balance--;
+                if (balance < 0) {
+                    throw new MalformedExpression("mismatched parentheses: extra ')'");
+                }
+            }
+        }
+        if (balance > 0) {
+            throw new MalformedExpression("mismatched parentheses: extra '('");
+        }
+
+        // Check 4: walk the non-whitespace tokens and enforce infix expression order.
+        boolean expectingOperand = true;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (Character.isWhitespace(c)) {
+                continue;
+            }
+
+            if (expectingOperand) {
+                if (c == '(' || c == '-') {
+                    continue;
+                }
+                if (Character.isDigit(c)) {
+                    while (i + 1 < expr.length() && Character.isDigit(expr.charAt(i + 1))) {
+                        i++;
+                    }
+                    expectingOperand = false;
+                } else if (isLowercaseLetter(c)) {
+                    expectingOperand = false;
+                } else {
+                    throw new MalformedExpression("expected operand, got '" + c + "'");
+                }
+            } else {
+                if (c == '+' || c == '-' || c == '*') {
+                    expectingOperand = true;
+                } else if (c == ')') {
+                    expectingOperand = false;
+                } else {
+                    throw new MalformedExpression("expected operator, got '" + c + "'");
+                }
+            }
+        }
+
+        if (expectingOperand) {
+            throw new MalformedExpression("expression ends with an operator");
+        }
     }
 
     /**
      * Helper method that partially simplifies the expression by `pop()`ping one operator from the
-     * `operators` stack, `pop()`ping two operand Expressions from the `operands` stack, and
-     * `push()`ing a new BinaryOperation representing the application of this operator on these
-     * operands onto the `operands` stack. Requires that `operators.peek()` is '+' or '*' and
-     * `operands` includes at least two elements.
+     * `operators` stack and then simplifying either one or two operand Expressions from the
+     * `operands` stack as appropriate for that operator.
+     * Requires that the stacks are in a valid parser state for one reduction step.
+     * Mutates both stacks by removing consumed operands/operators and pushing the reduced result.
      */
     private static void oneStepSimplify(Stack<Expression> operands, Stack<Character> operators) {
         char c = operators.pop();
-        assert c == '+' || c == '*';
+
+        if (c == '~') {
+            Expression arg = operands.pop();
+            operands.push(new UnaryOperation(arg, '-', NEGATION));
+            return;
+        }
 
         Expression o2 = operands.pop(); // right operand is higher on stack
         Expression o1 = operands.pop();
-        operands.push(new BinaryOperation(o1, o2, c, c == '+' ? ADDITION : MULTIPLICATION));
+        BiFunction<Integer, Integer, Integer> op = MULTIPLICATION;
+        if (c == '+') {
+            op = ADDITION;
+        } else if (c == '-') {
+            op = SUBTRACTION;
+        }
+        // Rebuild the reduced subtree and push it back for later use.
+        operands.push(new BinaryOperation(o1, o2, c, op));
+    }
+
+    /**
+     * Returns the precedence of the given operator. Higher returned values indicate higher
+     * precedence. Requires that `operator` is one of the internal parser operator symbols.
+     * No side effects.
+     */
+    private static int precedence(char operator) {
+        if (operator == '~') {
+            return 3;
+        }
+        if (operator == '*') {
+            return 2;
+        }
+        if (operator == '+' || operator == '-') {
+            return 1;
+        }
+        return 0;
+    }
+
+    /**
+     * Returns whether `c` is a lowercase Latin letter in the valid variable-name range.
+     * No side effects.
+     */
+    private static boolean isLowercaseLetter(char c) {
+        return c >= 'a' && c <= 'z';
     }
 
     /**
      * Repeatedly queries the user for an expression String and outputs a String representation of
      * the AST for that expression.
      */
-    public static void main(String[] args) throws MalformedExpression {
+    public static void main(String[] args) {
         try (Scanner in = new Scanner(System.in)) {
             while (true) { // repeat indefinitely
                 System.out.print("Enter an expression, or enter \"q\" to quit: ");
@@ -123,9 +254,11 @@ public class ExpressionParser {
                 if (expr.equals("q")) {
                     break; // exit loop
                 }
-                // TODO 3.2C: Update the definition of this method to print out the appropriate
-                //  error message when a `MalformedExpression` is detected.
-                System.out.println("= " + System.lineSeparator() + parse(expr).treeString());
+                try {
+                    System.out.println("= " + System.lineSeparator() + parse(expr).treeString());
+                } catch (MalformedExpression m) {
+                    System.out.println("Error: " + m.getMessage());
+                }
             }
         }
     }
