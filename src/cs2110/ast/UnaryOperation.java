@@ -18,11 +18,14 @@ public record UnaryOperation(Expression arg, char symbol, Function<Integer, Inte
         return symbol + arg.infixString();
     }
 
+    /**
+     * Returns the int value of the function 'op' applied to the arithmetic expression 'arg' of the
+     * UnaryOperation object. If arg contains a variable, then evaluate() will throw an
+     * UnassignedVariable exception.
+     */
     @Override
     public int evaluate() throws UnassignedVariable {
-        // TODO 4.1D: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return op.apply(arg.evaluate());
     }
 
     @Override

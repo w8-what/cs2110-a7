@@ -23,11 +23,13 @@ public record Variable(char name) implements Expression {
         return String.valueOf(name);
     }
 
+    /**
+     * Throws an UnassignedVariable exception, because the expression of one variable only
+     * contains a variable.
+     */
     @Override
     public int evaluate() throws UnassignedVariable {
-        // TODO 4.1B: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        throw new UnassignedVariable();
     }
 
     @Override

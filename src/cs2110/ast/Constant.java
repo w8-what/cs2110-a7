@@ -14,11 +14,13 @@ public record Constant(int value) implements Expression {
         return Integer.toString(value);
     }
 
+
+    /**
+     * Returns the integer that corresponds to the constant value.
+     */
     @Override
     public int evaluate() {
-        // TODO 4.1A: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return value;
     }
 
     @Override

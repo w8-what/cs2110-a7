@@ -18,11 +18,13 @@ public record BinaryOperation(Expression left, Expression right, char symbol,
         return left.infixString() + " " + symbol + " " + right.infixString();
     }
 
+    /**
+     * Returns the sum of the values of the left and right expressions. Throws an UnassignedVariable
+     * exception when at least one of the left or right expressions have a variable in them.
+     */
     @Override
     public int evaluate() throws UnassignedVariable {
-        // TODO 4.1C: Complete the definition of this method. Add a Javadoc comment to this method
-        //  that refines its specifications.
-        throw new UnsupportedOperationException();
+        return left.evaluate() + right.evaluate();
     }
 
     @Override
